@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Kraftplan" />
-  <link rel="manifest" href='data:application/manifest+json,{"name":"Kraftplan","short_name":"Kraftplan","start_url":".","display":"standalone","background_color":"#0b1120","theme_color":"#0b1120","orientation":"portrait","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22><rect width=%22192%22 height=%22192%22 rx=%2242%22 fill=%22%232563eb%22/><path d=%22M52 56v80M140 56v80M34 72v48M158 72v48M52 96h88%22 stroke=%22white%22 stroke-width=%2214%22 stroke-linecap=%22round%22/></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2088,39 +2088,8 @@
     }
 
     function registerEmbeddedServiceWorker() {
-      if (!('serviceWorker' in navigator)) return;
-      if (window.location.protocol === 'file:') return;
-      try {
-        const swCode = `
-          const CACHE_NAME = 'kraftplan-shell-v1';
-          self.addEventListener('install', (event) => {
-            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([self.registration.scope]).catch(() => {})));
-            self.skipWaiting();
-          });
-          self.addEventListener('activate', (event) => {
-            event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))));
-            self.clients.claim();
-          });
-          self.addEventListener('fetch', (event) => {
-            if (event.request.method !== 'GET') return;
-            event.respondWith(
-              caches.match(event.request).then((cached) => {
-                const fetchPromise = fetch(event.request).then((response) => {
-                  if (response && response.status === 200 && response.type === 'basic') {
-                    const copy = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-                  }
-                  return response;
-                }).catch(() => cached);
-                return cached || fetchPromise;
-              })
-            );
-          });
-        `;
-        const blob = new Blob([swCode], { type: 'application/javascript' });
-        const swUrl = URL.createObjectURL(blob);
-        navigator.serviceWorker.register(swUrl).catch(() => {});
-      } catch (e) {}
+      // Blob-Service-Worker auf GitHub Pages deaktiviert, da Scope/Manifest sonst PWA-Prompts blockieren
+      return;
     }
 
     window.addEventListener('online', () => { updateOnlineStatusUI(); showToast('Wieder online', 'bg-emerald-400'); scheduleSupabaseAutoSync(); });
