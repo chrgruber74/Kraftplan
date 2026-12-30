@@ -2088,8 +2088,13 @@
     }
 
     function registerEmbeddedServiceWorker() {
-      // Blob-Service-Worker auf GitHub Pages deaktiviert, da Scope/Manifest sonst PWA-Prompts blockieren
-      return;
+      if (!('serviceWorker' in navigator)) return;
+      if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return;
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+          console.warn('Service Worker Registrierung fehlgeschlagen:', err);
+        });
+      });
     }
 
     window.addEventListener('online', () => { updateOnlineStatusUI(); showToast('Wieder online', 'bg-emerald-400'); scheduleSupabaseAutoSync(); });
