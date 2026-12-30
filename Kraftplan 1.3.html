@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kraftplan</title>
+  <!-- PWA Meta-Tags & eingebettetes Web-App-Manifest -->
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kraftplan" />
+  <link rel="manifest" href='data:application/manifest+json,{"name":"Kraftplan","short_name":"Kraftplan","start_url":".","display":"standalone","background_color":"#0b1120","theme_color":"#0b1120","orientation":"portrait","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22><rect width=%22192%22 height=%22192%22 rx=%2242%22 fill=%22%232563eb%22/><path d=%22M52 56v80M140 56v80M34 72v48M158 72v48M52 96h88%22 stroke=%22white%22 stroke-width=%2214%22 stroke-linecap=%22round%22/></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            slate: {
+              850: '#172032',
+              925: '#0d1321',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+    .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem); }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500/30 selection:text-blue-200">
+
+  <!-- Toast / Status-Benachrichtigung (kein alert()) -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-sm font-medium shadow-2xl flex items-center gap-2">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toast-msg">Gespeichert</span>
+    </div>
+  </div>
+
+  <!-- Bestätigungs-Modal (kein confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700/80 p-5 shadow-2xl fade-in">
+      <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">Bist du sicher?</h3>
+      <p id="confirm-text" class="text-sm text-slate-300 mb-5"></p>
+      <div class="flex gap-3 justify-end">
+        <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-sm font-semibold active:scale-95 transition">Abbrechen</button>
+        <button id="confirm-ok" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold active:scale-95 transition">Bestätigen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-slate-925/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5v11M17.5 6.5v11M4 8.5v7M20 8.5v7M6.5 12h11"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight text-white leading-tight">Kraftplan <span id="header-cycle-label" class="text-blue-400">Zyklus 1</span> <span id="header-version-badge" class="ml-1 align-middle text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700/80">v1.3</span></h1>
+          <div class="flex items-center gap-2">
+            <p id="header-subtitle" class="text-xs text-slate-400 font-medium">Woche 1 · 75% · 5×8</p>
+            <span id="offline-status-badge" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700/70">
+              <span id="offline-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span id="offline-status-text">Online</span>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="quick-timer-toggle" class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700/70 text-xs font-semibold text-slate-200 hover:bg-slate-700 active:scale-95 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>
+          </svg>
+          <span id="header-timer-label">Timer</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hauptinhalt -->
+  <main class="max-w-3xl mx-auto px-4 pt-4 safe-bottom" id="main-container">
+    <!-- Ansicht: Training (Heute) -->
+    <section id="view-training" class="space-y-4 fade-in">
+      <!-- Wochen-Umschalter -->
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="week-pills"></div>
+
+      <!-- Wochen-Zusammenfassung -->
+      <div id="week-summary-card" class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="week-badge" class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400">Woche 1</span>
+            <span id="week-deload-tag" class="hidden text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400">Deload</span>
+          </div>
+          <p id="week-meta" class="text-sm font-semibold text-slate-200 mt-1.5">Basis: 75% vom Max · 5 Sätze × 8 Wdh.</p>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-2xl font-extrabold text-white tabular-nums"><span id="week-done-count">0</span><span class="text-slate-500 text-base font-semibold">/<span id="week-total-count">11</span></span></div>
+          <div class="text-[11px] font-medium text-slate-400">Übungen fertig</div>
+          <button id="clear-drafts-btn" class="mt-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-300 active:scale-95 transition">Haken löschen</button>
+        </div>
+      </div>
+
+      <!-- Filter Muskelgruppe & Favoriten -->
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5" id="muscle-filters"></div>
+
+      <!-- Übungsliste -->
+      <div id="exercise-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- Ansicht: Aktive Übung -->
+    <section id="view-active" class="hidden space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <button id="back-to-training" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/60 text-sm font-semibold text-slate-200 active:scale-95 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          Zurück
+        </button>
+        <div id="active-week-indicator" class="text-xs font-semibold text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl"></div>
+      </div>
+
+      <!-- Übungskopf -->
+      <div id="active-header-card" class="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex items-center gap-4">
+        <div id="active-icon-wrap" class="w-16 h-16 rounded-2xl flex items-center justify-center shrink-0"></div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="active-muscle-badge" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md"></span>
+            <span id="active-code-badge" class="text-[11px] font-semibold text-slate-400 bg-slate-800 px-2 py-0.5 rounded-md"></span>
+          </div>
+          <h2 id="active-name" class="text-lg sm:text-xl font-extrabold text-white mt-1 leading-snug break-words"></h2>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-300">
+            <span>Max: <strong id="active-max" class="text-white tabular-nums"></strong></span>
+            <span>Intensität: <strong id="active-pct" class="text-white tabular-nums"></strong></span>
+            <span>Soll: <strong id="active-target" class="text-blue-400 tabular-nums"></strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trainingstag / Datumsauswahl -->
+      <div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80">
+        <label for="active-date" class="flex items-center gap-2.5 text-xs font-semibold text-slate-200">
+          <svg class="w-4 h-4 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Trainingstag
+        </label>
+        <input id="active-date" type="date" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/50 [color-scheme:dark]" />
+      </div>
+
+      <!-- Auto-Timer Toggle -->
+      <div class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+          <span class="text-xs font-semibold text-slate-200">Pausen-Timer nach abgehaktem Satz starten</span>
+        </div>
+        <button id="auto-timer-toggle" class="relative w-11 h-6 rounded-full bg-blue-600 transition-colors shrink-0">
+          <span id="auto-timer-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+        </button>
+      </div>
+
+      <!-- Sätze -->
+      <div id="sets-container" class="space-y-3"></div>
+
+      <!-- Satz hinzufügen -->
+      <div class="flex gap-2">
+        <button id="add-set-btn" class="flex-1 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-xs font-semibold text-slate-200 hover:bg-slate-800 active:scale-[0.98] transition">+ Weiteren Satz hinzufügen</button>
+      </div>
+
+      <!-- Notizfeld -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <label for="active-note" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Notiz zur Einheit (z. B. 10/13, Gefühl, Technik)</label>
+        <textarea id="active-note" rows="2" placeholder="Notiz eingeben..." class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"></textarea>
+      </div>
+
+      <!-- Speichern Button -->
+      <button id="save-session-btn" class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-600/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        Einheit beenden
+      </button>
+    </section>
+
+    <!-- Ansicht: Max-Werte & Backup -->
+    <section id="view-maxes" class="hidden space-y-4 fade-in">
+      <!-- Zyklus-Generator (Nächster Zyklus) -->
+      <div class="rounded-2xl bg-gradient-to-br from-blue-950/70 to-slate-900 border border-blue-500/30 p-4 space-y-3 shadow-lg shadow-blue-950/30">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30">Zyklus-Generator</span>
+            <h2 class="text-base font-extrabold text-white mt-1.5">Neuen Zyklus starten</h2>
+            <p class="text-xs text-slate-300 mt-0.5">Erhöht deine Max-Werte, setzt die Wochen auf Woche 1 zurück und behält deinen kompletten Verlauf.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Aktiv</div>
+            <div id="generator-current-cycle" class="text-sm font-extrabold text-blue-400">Zyklus 1</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label for="cycle-inc-db" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Steigerung Kurzhanteln (kg)</label>
+            <input id="cycle-inc-db" type="number" step="0.5" min="0" value="0.5" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-bold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/50" />
+          </div>
+          <div>
+            <label for="cycle-inc-bb" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Steigerung Langhantel (kg)</label>
+            <input id="cycle-inc-bb" type="number" step="0.5" min="0" value="2.5" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-bold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/50" />
+          </div>
+        </div>
+        <button id="generate-next-cycle-btn" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow-lg shadow-blue-600/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          Nächsten Zyklus generieren
+        </button>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <h2 class="text-base font-extrabold text-white">Maximalkraft & Schrittweite</h2>
+        <p class="text-xs text-slate-400 mt-1">Änderungen berechnen alle Soll-Gewichte in Woche 1–5 automatisch neu.</p>
+      </div>
+
+      <div id="maxes-list" class="space-y-2.5"></div>
+
+      <!-- Backup-Bereich -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3 mt-6">
+        <h3 class="text-sm font-extrabold text-white">Lokales Backup & Daten</h3>
+        <p class="text-xs text-slate-400">Alle Daten (Max-Werte, Verlauf, Favoriten, Einstellungen) liegen sicher im Browser (<code class="text-slate-300">localStorage</code>).</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="export-json-btn" class="py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-700 text-sm font-semibold text-white hover:bg-slate-700 active:scale-95 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            Alles exportieren (JSON)
+          </button>
+          <label class="py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-700 text-sm font-semibold text-white hover:bg-slate-700 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            Alles importieren (JSON)
+            <input type="file" id="import-json-input" accept="application/json" class="hidden" />
+          </label>
+        </div>
+        <button id="reset-data-btn" class="w-full py-2.5 px-4 rounded-xl bg-rose-950/60 border border-rose-800/60 text-sm font-semibold text-rose-300 hover:bg-rose-900/60 active:scale-95 transition">
+          Alle Daten leeren
+        </button>
+        <button id="reload-seed-btn" class="w-full py-2.5 px-4 rounded-xl bg-amber-950/50 border border-amber-700/60 text-sm font-semibold text-amber-300 hover:bg-amber-900/50 active:scale-95 transition">
+          Excel-Startdaten neu laden
+        </button>
+      </div>
+
+      <!-- Cloud-Sync mit Supabase (v1.3 - Auto-Sync + Option A Snapshot) -->
+      <div class="rounded-2xl bg-gradient-to-br from-emerald-950/40 to-slate-900 border border-emerald-500/30 p-4 space-y-3 mt-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Cloud-Sync · v1.3</span>
+            <h3 class="text-sm font-extrabold text-white mt-1.5">Supabase Synchronisation</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Speichert deinen kompletten Stand als Snapshot in der Tabelle <code class="text-slate-300">kraftplan_state</code>.</p>
+          </div>
+          <span id="sb-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700 shrink-0">Nicht verbunden</span>
+        </div>
+
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80">
+          <div>
+            <div class="text-xs font-semibold text-slate-200">Auto-Sync im Hintergrund</div>
+            <div class="text-[11px] text-slate-400">Nach Änderungen hochladen &amp; beim Start prüfen</div>
+          </div>
+          <button id="sb-auto-sync-toggle" type="button" class="relative w-11 h-6 rounded-full bg-emerald-600 transition-colors shrink-0">
+            <span id="sb-auto-sync-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <label for="sb-url-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Project URL</label>
+            <input id="sb-url-input" type="url" placeholder="https://dein-projekt.supabase.co" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+          </div>
+          <div>
+            <label for="sb-key-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Anon / Publishable Key</label>
+            <input id="sb-key-input" type="password" placeholder="sb_publishable_... oder eyJhbGciOi..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+          </div>
+          <div>
+            <label for="sb-profile-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Profil-ID (Snapshot-Schlüssel)</label>
+            <input id="sb-profile-input" type="text" value="default" placeholder="default" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-semibold text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button id="sb-push-btn" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20 active:scale-95 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            In Cloud speichern
+          </button>
+          <button id="sb-pull-btn" class="py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-700 hover:bg-slate-700 text-white text-xs font-bold active:scale-95 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+            Aus Cloud laden
+          </button>
+        </div>
+        <p id="sb-last-sync" class="text-[11px] text-slate-500 text-center">Noch nicht synchronisiert</p>
+        <p id="sb-error-detail" class="hidden text-[11px] text-rose-300 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2 break-all"></p>
+      </div>
+    </section>
+
+    <!-- Ansicht: Verlauf -->
+    <section id="view-history" class="hidden space-y-4 fade-in">
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Trainingsverlauf</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Chronologische Übersicht: Soll vs. Ist</p>
+          </div>
+          <select id="history-filter" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50">
+            <option value="all">Alle Übungen</option>
+          </select>
+        </div>
+
+        <!-- Kompakater Monatskalender mit Trainingsmarkierungen -->
+        <div class="pt-3 border-t border-slate-800/80">
+          <div class="max-w-[272px] mx-auto space-y-1.5">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span id="calendar-month-label" class="text-[11px] font-extrabold text-white truncate"></span>
+                <button id="history-date-clear" title="Datumsfilter löschen" class="hidden px-1.5 py-0.5 rounded bg-blue-500/20 border border-blue-500/40 text-[10px] font-bold text-blue-200 hover:bg-blue-500/30 active:scale-95 transition shrink-0">Datum ✕</button>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button id="calendar-prev-month" title="Vorheriger Monat" class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 hover:bg-slate-700 active:scale-95 transition">‹</button>
+                <button id="calendar-today-btn" class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-300 hover:text-white active:scale-95 transition">Heute</button>
+                <button id="calendar-next-month" title="Nächster Monat" class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 hover:bg-slate-700 active:scale-95 transition">›</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold uppercase tracking-wider text-slate-500">
+              <div>Mo</div><div>Di</div><div>Mi</div><div>Do</div><div>Fr</div><div>Sa</div><div>So</div>
+            </div>
+            <div id="history-calendar-grid" class="grid grid-cols-7 gap-0.5"></div>
+            <div class="flex items-center justify-center gap-3 text-[9px] text-slate-400 pt-0.5">
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Training</span>
+              <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>Gewählt</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fortschritts-Diagramm (SVG) -->
+      <div id="progress-chart-card" class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Fortschritt</h3>
+            <p id="chart-subtitle" class="text-[11px] text-slate-400">Höchstes Gewicht pro Einheit</p>
+          </div>
+          <span id="chart-exercise-badge" class="hidden text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border"></span>
+        </div>
+        <div id="chart-stats" class="hidden grid grid-cols-3 gap-2">
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Letztes</div>
+            <div id="stat-last" class="text-sm font-extrabold text-white tabular-nums mt-0.5">–</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Bestwert</div>
+            <div id="stat-best" class="text-sm font-extrabold text-emerald-400 tabular-nums mt-0.5">–</div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-2.5 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Einheiten</div>
+            <div id="stat-count" class="text-sm font-extrabold text-blue-400 tabular-nums mt-0.5">0</div>
+          </div>
+        </div>
+        <div id="progress-chart-container" class="w-full"></div>
+      </div>
+
+      <div id="history-list" class="space-y-3"></div>
+    </section>
+
+    <!-- Ansicht: 1RM-Rechner (v1.1) -->
+    <section id="view-1rm" class="hidden space-y-4 fade-in">
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Max-Wert ermitteln (1RM)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Gewicht und Wiederholungen bis zum Muskelversagen eingeben.</p>
+          </div>
+          <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30">v1.1</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3.5">
+        <div>
+          <label for="rm-exercise-select" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Ziel-Übung (für Übernahme)</label>
+          <select id="rm-exercise-select" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="rm-weight-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Gewicht (kg)</label>
+            <input id="rm-weight-input" type="number" step="0.5" min="0" placeholder="z. B. 40" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm font-extrabold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/50" />
+          </div>
+          <div>
+            <label for="rm-reps-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Wiederholungen</label>
+            <input id="rm-reps-input" type="number" step="1" min="1" max="30" value="8" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm font-extrabold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/50" />
+          </div>
+        </div>
+
+        <div>
+          <label for="rm-formula-select" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Formel</label>
+          <select id="rm-formula-select" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50">
+            <option value="epley">Epley (Standard: kg × (1 + Wdh/30))</option>
+            <option value="brzycki">Brzycki (kg × 36 / (37 − Wdh))</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-gradient-to-br from-blue-950/60 to-slate-900 border border-blue-500/30 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-300">Geschätztes 1RM (Max)</span>
+          <span id="rm-formula-hint" class="text-[11px] text-slate-400">Epley</span>
+        </div>
+        <div class="flex items-baseline justify-between gap-3">
+          <div id="rm-result-value" class="text-3xl font-extrabold text-white tabular-nums">0 kg</div>
+          <div id="rm-rounded-hint" class="text-xs font-semibold text-emerald-400 tabular-nums">Gerundet: 0 kg</div>
+        </div>
+
+        <button id="rm-apply-btn" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow-lg shadow-blue-600/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          Als Max-Wert übernehmen
+        </button>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Trainingsbereiche vom berechneten Max</h3>
+        <div id="rm-zones-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Pausen-Timer Bar -->
+  <div id="timer-bar" class="hidden fixed bottom-16 left-0 right-0 z-40 px-3 pb-2 pointer-events-none">
+    <div class="max-w-3xl mx-auto pointer-events-auto rounded-2xl bg-slate-900/95 backdrop-blur-lg border border-slate-700/90 shadow-2xl overflow-hidden">
+      <div class="h-1 w-full bg-slate-800">
+        <div id="timer-progress" class="h-full bg-amber-400 transition-all duration-300" style="width: 100%"></div>
+      </div>
+      <div class="px-3.5 py-2.5 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span id="timer-display" class="text-2xl font-extrabold tabular-nums text-white tracking-tight">01:30</span>
+            <span id="timer-status" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400">Bereit</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="timer-plus15" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-bold text-slate-200 active:scale-95 transition">+15s</button>
+            <button id="timer-start-pause" class="px-3.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold active:scale-95 transition">Start</button>
+            <button id="timer-reset" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-bold text-slate-300 active:scale-95 transition">Reset</button>
+            <button id="timer-close" class="p-1.5 rounded-lg text-slate-400 hover:text-white active:scale-95 transition" aria-label="Timer schließen">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+          <button data-preset="60" class="timer-preset flex-1 py-1 rounded-lg bg-slate-800/80 text-xs font-semibold text-slate-300 hover:bg-slate-700 active:scale-95 transition">60s</button>
+          <button data-preset="90" class="timer-preset flex-1 py-1 rounded-lg bg-slate-800/80 text-xs font-semibold text-slate-300 hover:bg-slate-700 active:scale-95 transition">90s</button>
+          <button data-preset="120" class="timer-preset flex-1 py-1 rounded-lg bg-slate-800/80 text-xs font-semibold text-slate-300 hover:bg-slate-700 active:scale-95 transition">120s</button>
+          <button data-preset="180" class="timer-preset flex-1 py-1 rounded-lg bg-slate-800/80 text-xs font-semibold text-slate-300 hover:bg-slate-700 active:scale-95 transition">180s</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-slate-925/95 backdrop-blur-lg border-t border-slate-800/90">
+    <div class="max-w-3xl mx-auto grid grid-cols-4">
+      <button data-tab="training" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-blue-400 font-semibold text-[11px] active:scale-95 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M4 8.5v7M20 8.5v7M6.5 12h11"/></svg>
+        Training
+      </button>
+      <button data-tab="maxes" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 font-semibold text-[11px] active:scale-95 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+        Max-Werte
+      </button>
+      <button data-tab="rm" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 font-semibold text-[11px] active:scale-95 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>
+        1RM-Rechner
+      </button>
+      <button data-tab="history" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 font-semibold text-[11px] active:scale-95 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg>
+        Verlauf
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. POSTER-ORIENTIERTE ÜBUNGS-PIKTOGRAMME (KÖRPER, HANTELN & PFEILE)
+    // =========================================================================
+    const EXERCISE_ICONS = {
+      lateralRaise: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="22" cy="11.5" r="3" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M18.5 16.5h7l1.5 11.5h-10l1.5-11.5z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M18.5 18.5H9.5M25.5 18.5h9" stroke-width="2.6"/>
+        <rect x="4.5" y="16" width="4.5" height="5" rx="1.2" fill="currentColor"/>
+        <rect x="35" y="16" width="4.5" height="5" rx="1.2" fill="currentColor"/>
+        <path d="M11 13.5l-2.5-3M33 13.5l2.5-3" stroke-width="1.9"/>
+        <path d="M17 28v9M27 28v9M15 31h14" stroke-width="2.3"/>
+      </svg>`,
+      lateralRaiseStand: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="22" cy="8.5" r="3" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M18.5 13.5h7l1 12.5h-9l1-12.5z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M18.5 15l-9.5 6.5M25.5 15l9.5 6.5" stroke-width="2.6"/>
+        <rect x="5" y="20.5" width="4.5" height="5.5" rx="1.2" fill="currentColor"/>
+        <rect x="34.5" y="20.5" width="4.5" height="5.5" rx="1.2" fill="currentColor"/>
+        <path d="M19 26v13M25 26v13" stroke-width="2.5"/>
+        <path d="M11.5 14.5l-2-3.5M32.5 14.5l2-3.5" stroke-width="1.9"/>
+      </svg>`,
+      shoulderPress: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="22" cy="14" r="3" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M18.5 19h7l1 10h-9l1-10z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M18.5 20.5L13 15.5V7.5M25.5 20.5L31 15.5V7.5" stroke-width="2.6"/>
+        <rect x="9.5" y="6" width="7" height="3.5" rx="1" fill="currentColor"/>
+        <rect x="27.5" y="6" width="7" height="3.5" rx="1" fill="currentColor"/>
+        <path d="M13 12.5V8.5M31 12.5V8.5" stroke-width="1.8"/>
+        <path d="M17.5 29v9.5M26.5 29v9.5M15.5 32.5h13" stroke-width="2.3"/>
+      </svg>`,
+      shrugs: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="22" cy="11.5" r="3" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M14 23.5c2-5.5 4.5-7 8-7s6 1.5 8 7l1 15.5H13l1-15.5z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M13 24v8.5M31 24v8.5" stroke-width="2.6"/>
+        <rect x="9.5" y="31.5" width="7" height="4" rx="1.2" fill="currentColor"/>
+        <rect x="27.5" y="31.5" width="7" height="4" rx="1.2" fill="currentColor"/>
+        <path d="M13 14.5V6.5M10.5 9l2.5-2.5L15.5 9" stroke-width="1.9"/>
+        <path d="M31 14.5V6.5M28.5 9l2.5-2.5L33.5 9" stroke-width="1.9"/>
+      </svg>`,
+      fly: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <rect x="8" y="24.5" width="28" height="4.5" rx="2" fill="currentColor" fill-opacity="0.32"/>
+        <path d="M11 29v7.5M33 29v7.5" stroke-width="2.4"/>
+        <circle cx="32.5" cy="21.5" r="2.8" fill="currentColor" fill-opacity="0.3"/>
+        <path d="M15 24.5h15" stroke-width="3"/>
+        <path d="M21 22.5L11.5 14M23 22.5L32.5 14" stroke-width="2.5"/>
+        <rect x="8" y="11" width="5.5" height="4" rx="1.2" fill="currentColor"/>
+        <rect x="30.5" y="11" width="5.5" height="4" rx="1.2" fill="currentColor"/>
+        <path d="M14 19.5c2-3 4.5-4.5 7-5.5" stroke-width="1.8" stroke-dasharray="2 2"/>
+      </svg>`,
+      oneArmRow: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <rect x="5" y="25" width="23" height="4.5" rx="1.8" fill="currentColor" fill-opacity="0.3"/>
+        <path d="M9 29.5v8M24 29.5v8" stroke-width="2.4"/>
+        <circle cx="34.5" cy="18.5" r="2.8" fill="currentColor" fill-opacity="0.3"/>
+        <path d="M13 25L31.5 21.5" stroke-width="3.2"/>
+        <path d="M27.5 22.5L32 14" stroke-width="2.6"/>
+        <rect x="29.5" y="10.5" width="6" height="3.8" rx="1.2" fill="currentColor"/>
+        <path d="M37 19V11.5M34.8 13.8 37 11.5l2.2 2.3" stroke-width="1.9"/>
+      </svg>`,
+      curl: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="22" cy="8.5" r="3" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M18.5 13.5h7l1 13h-9l1-13z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M18.5 15.5v9.5l-4.5-6.5" stroke-width="2.6"/>
+        <path d="M25.5 15.5v9.5l4.5-6.5" stroke-width="2.6"/>
+        <rect x="10.5" y="15" width="4.5" height="4.5" rx="1.2" fill="currentColor"/>
+        <rect x="29" y="15" width="4.5" height="4.5" rx="1.2" fill="currentColor"/>
+        <path d="M12.5 24.5c0 2.5 1.5 4 3 4.5" stroke-width="1.8" stroke-dasharray="2 2"/>
+        <path d="M19 26.5V39M25 26.5V39" stroke-width="2.5"/>
+      </svg>`,
+      overheadTricep: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="22" cy="14" r="3" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M18.5 19h7l1 10.5h-9l1-10.5z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M18.5 20.5L16.5 12l5.5-4.5 5.5 4.5-2 8.5" stroke-width="2.6"/>
+        <rect x="18" y="4.5" width="8" height="4" rx="1.3" fill="currentColor"/>
+        <path d="M32 16V7.5M29.8 9.8 32 7.5l2.2 2.3" stroke-width="1.9"/>
+        <path d="M18 29.5V39M26 29.5V39" stroke-width="2.5"/>
+      </svg>`,
+      kickback: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="11.5" cy="18.5" r="2.8" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M14.5 20.5L28 24l-2 13.5h-6l-1-9.5-5.5-3.5z" fill="currentColor" fill-opacity="0.16"/>
+        <path d="M18.5 22.5L25.5 27l10.5-3" stroke-width="2.7"/>
+        <rect x="34.5" y="21.5" width="5.5" height="4" rx="1.2" fill="currentColor"/>
+        <path d="M29 18.5h8M34.5 16.5 37 18.5l-2.5 2" stroke-width="1.9"/>
+      </svg>`,
+      wristCurl: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <rect x="5" y="26.5" width="21" height="4.5" rx="1.8" fill="currentColor" fill-opacity="0.32"/>
+        <path d="M8 31v6M23 31v6" stroke-width="2.3"/>
+        <path d="M11 26.5h17" stroke-width="3.4"/>
+        <path d="M28 26.5c4.5 0 7.5-3.5 8.5-8.5" stroke-width="2.8"/>
+        <rect x="33.5" y="13.5" width="6.5" height="3.8" rx="1.2" fill="currentColor"/>
+        <path d="M30.5 13.5l5.5-3.5" stroke-width="1.9"/>
+      </svg>`,
+      wristExt: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <rect x="5" y="22.5" width="21" height="4.5" rx="1.8" fill="currentColor" fill-opacity="0.32"/>
+        <path d="M8 27v9.5M23 27v9.5" stroke-width="2.3"/>
+        <path d="M11 22.5h17" stroke-width="3.4"/>
+        <path d="M28 22.5c4.5 0 7.5 3.5 8.5 9" stroke-width="2.8"/>
+        <rect x="33.5" y="30" width="6.5" height="3.8" rx="1.2" fill="currentColor"/>
+        <path d="M36 10.5v9M33.5 17 36 19.5l2.5-2.5" stroke-width="1.9"/>
+      </svg>`,
+      bench: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <rect x="6" y="27.5" width="32" height="4.2" rx="1.8" fill="currentColor" fill-opacity="0.32"/>
+        <path d="M10 31.7v6.3M34 31.7v6.3" stroke-width="2.4"/>
+        <circle cx="33" cy="24.5" r="2.6" fill="currentColor" fill-opacity="0.3"/>
+        <path d="M14 27.5h15" stroke-width="3.2"/>
+        <line x1="4" y1="12.5" x2="40" y2="12.5" stroke-width="3.4"/>
+        <rect x="5" y="8.5" width="3.5" height="8" rx="1" fill="currentColor"/>
+        <rect x="35.5" y="8.5" width="3.5" height="8" rx="1" fill="currentColor"/>
+        <path d="M22 15.5v8M19.5 21 22 23.5l2.5-2.5" stroke-width="2"/>
+      </svg>`,
+      row: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="11.5" cy="16" r="2.8" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M14.5 18l14 4.5-2.5 15h-6l-1-9.5-5.5-3.5z" fill="currentColor" fill-opacity="0.16"/>
+        <line x1="5" y1="31.5" x2="39" y2="31.5" stroke-width="3.2"/>
+        <rect x="6" y="27.5" width="3.5" height="8" rx="1" fill="currentColor"/>
+        <rect x="34.5" y="27.5" width="3.5" height="8" rx="1" fill="currentColor"/>
+        <path d="M22 28.5V19.5M19.5 22 22 19.5l2.5 2.5" stroke-width="2"/>
+      </svg>`,
+      squat: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <circle cx="22" cy="10" r="3" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M18.5 15.5h7l1.5 9.5h-10l1.5-9.5z" fill="currentColor" fill-opacity="0.16"/>
+        <line x1="8" y1="15.5" x2="36" y2="15.5" stroke-width="2.8"/>
+        <rect x="6" y="12.5" width="3.5" height="6" rx="1" fill="currentColor"/>
+        <rect x="34.5" y="12.5" width="3.5" height="6" rx="1" fill="currentColor"/>
+        <path d="M18.5 25L13 30l3.5 8M25.5 25L31 30l-3.5 8" stroke-width="2.6"/>
+        <path d="M22 28v6M19.5 31.5 22 34l2.5-2.5" stroke-width="1.9"/>
+      </svg>`,
+      legExt: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <rect x="7" y="25" width="21" height="4.5" rx="1.8" fill="currentColor" fill-opacity="0.3"/>
+        <path d="M11 29.5v8M24 29.5v8" stroke-width="2.3"/>
+        <circle cx="14" cy="12" r="2.8" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M13 15.5v9.5h13" stroke-width="3.2"/>
+        <path d="M26 25l10.5-6" stroke-width="2.8"/>
+        <circle cx="37" cy="18.5" r="2.5" fill="currentColor"/>
+        <path d="M29.5 28.5c3.5-1.5 6-4 7.5-7" stroke-width="1.9" stroke-dasharray="2 2"/>
+      </svg>`,
+      legCurl: `<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full">
+        <rect x="6" y="25" width="28" height="4.5" rx="1.8" fill="currentColor" fill-opacity="0.3"/>
+        <path d="M10 29.5v8M30 29.5v8" stroke-width="2.3"/>
+        <circle cx="11.5" cy="21" r="2.6" fill="currentColor" fill-opacity="0.28"/>
+        <path d="M14.5 23h15" stroke-width="3.2"/>
+        <path d="M29.5 23L34 11" stroke-width="2.8"/>
+        <circle cx="34.5" cy="10.5" r="2.5" fill="currentColor"/>
+        <path d="M35.5 20.5c1-3 1-5.5 0-8" stroke-width="1.9" stroke-dasharray="2 2"/>
+      </svg>`
+    };
+
+    const MUSCLE_STYLES = {
+      'Brust':    { badge: 'bg-blue-500/15 text-blue-400 border-blue-500/30', iconBg: 'bg-blue-500/15 text-blue-400 border border-blue-500/25', bar: 'bg-blue-500', dot: 'bg-blue-400' },
+      'Rücken':   { badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', iconBg: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25', bar: 'bg-emerald-500', dot: 'bg-emerald-400' },
+      'Schulter': { badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30', iconBg: 'bg-amber-500/15 text-amber-400 border border-amber-500/25', bar: 'bg-amber-500', dot: 'bg-amber-400' },
+      'Arme':     { badge: 'bg-violet-500/15 text-violet-400 border-violet-500/30', iconBg: 'bg-violet-500/15 text-violet-400 border border-violet-500/25', bar: 'bg-violet-500', dot: 'bg-violet-400' },
+      'Beine':    { badge: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30', iconBg: 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/25', bar: 'bg-cyan-500', dot: 'bg-cyan-400' }
+    };
+
+    // =========================================================================
+    // 2. STANDARD-DATEN (LEER FÜR SAUBEREN IMPORT)
+    // =========================================================================
+    const DEFAULT_EXERCISES = [
+      { id: 'ex_6',  code: '6',  name: 'Fliegende Bewegung',                muscle: 'Brust',    maxKg: 0, step: 0.5, icon: 'fly',               inPlan: true },
+      { id: 'ex_10', code: '10', name: 'Dreh-Armbeugen (Bizeps-Curls)',     muscle: 'Arme',     maxKg: 0, step: 0.5, icon: 'curl',              inPlan: true },
+      { id: 'ex_4',  code: '4',  name: 'Kurzhanteldrücken',                 muscle: 'Schulter', maxKg: 0, step: 0.5, icon: 'shoulderPress',     inPlan: true },
+      { id: 'ex_5',  code: '5',  name: 'Schulterrollen rückwärts (Shrugs)', muscle: 'Schulter', maxKg: 0, step: 0.5, icon: 'shrugs',            inPlan: true },
+      { id: 'ex_12', code: '12', name: 'Armstrecken vorgebeugt (Kickbacks)',muscle: 'Arme',     maxKg: 0, step: 0.5, icon: 'kickback',          inPlan: true },
+      { id: 'ex_7',  code: '7',  name: 'Einarmiges Rudern',                 muscle: 'Rücken',   maxKg: 0, step: 0.5, icon: 'oneArmRow',         inPlan: true },
+      { id: 'ex_bd', code: 'BD', name: 'Bankdrücken',                       muscle: 'Brust',    maxKg: 0, step: 2.5, icon: 'bench',             inPlan: true },
+      { id: 'ex_2',  code: '2',  name: 'Armheben seitlich (Seitheben)',     muscle: 'Schulter', maxKg: 0, step: 0.5, icon: 'lateralRaise',      inPlan: true },
+      { id: 'ex_3',  code: '3',  name: 'Armheben seitlich (stehend)',       muscle: 'Schulter', maxKg: 0, step: 0.5, icon: 'lateralRaiseStand', inPlan: true },
+      { id: 'ex_11', code: '11', name: 'Armstrecken hinter dem Kopf',       muscle: 'Arme',     maxKg: 0, step: 0.5, icon: 'overheadTricep',    inPlan: true },
+      { id: 'ex_rd', code: 'RD', name: 'Rudern',                            muscle: 'Rücken',   maxKg: 0, step: 2.5, icon: 'row',               inPlan: true },
+      { id: 'ex_13', code: '13', name: 'Handgelenkbeugung',                 muscle: 'Arme',     maxKg: 0, step: 0.5, icon: 'wristCurl',         inPlan: false },
+      { id: 'ex_14', code: '14', name: 'Handgelenkstreckung',               muscle: 'Arme',     maxKg: 0, step: 0.5, icon: 'wristExt',          inPlan: false },
+      { id: 'ex_kb', code: 'KB', name: 'Kniebeugen',                        muscle: 'Beine',    maxKg: 0, step: 0.5, icon: 'squat',             inPlan: true },
+      { id: 'ex_bs', code: 'BS', name: 'Beinstrecker (Bank)',               muscle: 'Beine',    maxKg: 0, step: 0.5, icon: 'legExt',            inPlan: true },
+      { id: 'ex_bb', code: 'BB', name: 'Beinbeuger (Bank)',                 muscle: 'Beine',    maxKg: 0, step: 0.5, icon: 'legCurl',           inPlan: true }
+    ];
+
+    const CYCLE_WEEKS = {
+      1: { label: 'Woche 1', short: 'W1', pct: 75, sets: 5, reps: 8, isDeload: false, overrides: {} },
+      2: { label: 'Woche 2', short: 'W2', pct: 70, sets: 3, reps: 12, isDeload: false, overrides: {} },
+      3: { label: 'Woche 3', short: 'W3', pct: 80, sets: 6, reps: 6, isDeload: false, overrides: {} },
+      4: {
+        label: 'Woche 4', short: 'W4', pct: 85, sets: 8, reps: 3, isDeload: false,
+        overrides: {
+          ex_5:  { pct: 85, sets: 4, reps: 6 },
+          ex_10: { pct: 75, sets: 8, reps: 3 },
+          ex_12: { pct: 75, sets: 5, reps: 8 }
+        }
+      },
+      5: { label: 'Woche 5', short: 'W5 Deload', pct: 60, sets: 4, reps: 8, isDeload: true, overrides: {} }
+    };
+
+    const STORAGE_KEY = 'kraftplan_zyklus1_v1';
+    const SEED_FLAG_KEY = 'kraftplan_seed_v1_applied';
+    const SUPABASE_CFG_KEY = 'kraftplan_supabase_cfg_v1';
+    const APP_VERSION = '1.3';
+
+    function buildExcelSeedHistory() {
+      const makeSets = (weight, count, reps, done = true) =>
+        Array.from({ length: count }, (_, idx) => ({
+          setNumber: idx + 1,
+          actualKg: weight,
+          repsDone: reps,
+          done
+        }));
+
+      const raw = [
+        { id: 'seed_w1_1018_6',  dateISO: '2026-10-18T18:00:00.000Z', week: 1, pct: 75, targetKg: 21,   targetSets: 5, targetReps: 8, exerciseId: 'ex_6',  sets: makeSets(22, 5, 8),   note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w1_1018_10', dateISO: '2026-10-18T18:05:00.000Z', week: 1, pct: 75, targetKg: 13.5, targetSets: 5, targetReps: 8, exerciseId: 'ex_10', sets: makeSets(13, 5, 8),   note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w1_1018_12', dateISO: '2026-10-18T18:10:00.000Z', week: 1, pct: 75, targetKg: 9,    targetSets: 5, targetReps: 8, exerciseId: 'ex_12', sets: makeSets(8.5, 5, 8),  note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w1_1018_bd', dateISO: '2026-10-18T18:15:00.000Z', week: 1, pct: 75, targetKg: 57,   targetSets: 5, targetReps: 8, exerciseId: 'ex_bd', sets: makeSets(55, 5, 8),   note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w1_1018_rd', dateISO: '2026-10-18T18:20:00.000Z', week: 1, pct: 75, targetKg: 45,   targetSets: 5, targetReps: 8, exerciseId: 'ex_rd', sets: makeSets(45, 5, 8),   note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w2_1029_10', dateISO: '2026-10-29T18:00:00.000Z', week: 2, pct: 70, targetKg: 12,   targetSets: 3, targetReps: 12, exerciseId: 'ex_10', sets: makeSets(10, 3, 12),  note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w2_1029_bd', dateISO: '2026-10-29T18:10:00.000Z', week: 2, pct: 70, targetKg: 52.5, targetSets: 3, targetReps: 12, exerciseId: 'ex_bd', sets: makeSets(40, 3, 12),  note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w3_1114_bd', dateISO: '2026-11-14T18:05:00.000Z', week: 3, pct: 80, targetKg: 60,   targetSets: 6, targetReps: 6,  exerciseId: 'ex_bd', sets: makeSets(55, 6, 6),   note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w4_1205_bd', dateISO: '2026-12-05T18:05:00.000Z', week: 4, pct: 85, targetKg: 64.5, targetSets: 8, targetReps: 3,  exerciseId: 'ex_bd', sets: makeSets(55, 8, 3),   note: 'Excel-Import Zyklus 1' },
+        { id: 'seed_w5_1220_bd', dateISO: '2026-12-20T18:10:00.000Z', week: 5, pct: 60, targetKg: 45,   targetSets: 4, targetReps: 8,  exerciseId: 'ex_bd', sets: makeSets(45, 4, 8),   note: 'Deload (Excel-Import Zyklus 1)' }
+      ];
+      return raw.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+    }
+
+    function loadState() {
+      let parsed = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const candidate = JSON.parse(raw);
+          if (candidate && Array.isArray(candidate.exercises)) parsed = candidate;
+        }
+      } catch (e) { console.warn('localStorage load error', e); }
+
+      if (!parsed) {
+        return {
+          currentCycle: 1,
+          currentWeek: 1,
+          autoStartTimer: true,
+          timerDuration: 90,
+          exercises: JSON.parse(JSON.stringify(DEFAULT_EXERCISES)),
+          favorites: [],
+          drafts: {},
+          history: []
+        };
+      }
+      return parsed;
+    }
+
+    let state = loadState();
+    if (!state.currentCycle) state.currentCycle = 1;
+    if (!Array.isArray(state.favorites)) state.favorites = [];
+
+    function getLocalTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const todayISO = getLocalTodayISO();
+    if (!state.lastActiveDate || state.lastActiveDate !== todayISO) {
+      state.drafts = {};
+      state.lastActiveDate = todayISO;
+    }
+
+    DEFAULT_EXERCISES.forEach(defEx => {
+      if (!state.exercises.some(e => e.id === defEx.id)) {
+        state.exercises.push(JSON.parse(JSON.stringify(defEx)));
+      }
+    });
+    saveState(false);
+
+    let activeTab = 'training';
+    let activeMuscleFilter = 'Alle';
+    let activeExerciseId = null;
+    let selectedHistoryDate = '';
+    let calendarMonthDate = new Date();
+    calendarMonthDate.setDate(1);
+    let autoSyncTimer = null;
+
+    function toggleFavorite(exId, event) {
+      if (event) event.stopPropagation();
+      const idx = state.favorites.indexOf(exId);
+      if (idx === -1) {
+        state.favorites.push(exId);
+        showToast('Zu Favoriten hinzugefügt', 'bg-amber-400');
+      } else {
+        state.favorites.splice(idx, 1);
+        showToast('Aus Favoriten entfernt', 'bg-slate-400');
+      }
+      saveState(true);
+      renderExerciseList();
+    }
+
+    function saveState(triggerAutoSync = true) {
+      state.updatedAt = new Date().toISOString();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (e) { console.warn('localStorage save error', e); }
+      if (triggerAutoSync) scheduleSupabaseAutoSync();
+    }
+
+    function getPrescription(weekNum, exerciseId) {
+      const w = CYCLE_WEEKS[weekNum];
+      const ov = w.overrides[exerciseId];
+      return ov ? { pct: ov.pct, sets: ov.sets, reps: ov.reps, isOverride: true } : { pct: w.pct, sets: w.sets, reps: w.reps, isOverride: false };
+    }
+
+    function roundToStep(value, step) {
+      return Math.round(value / step) * step;
+    }
+
+    function formatKg(val) {
+      const num = Number(val);
+      return (Number.isInteger(num) ? num.toString() : num.toFixed(1).replace('.', ',')) + ' kg';
+    }
+
+    function getDraftKey(week, exId) {
+      return `${week}_${exId}`;
+    }
+
+    function getOrCreateDraft(week, ex) {
+      const key = getDraftKey(week, ex.id);
+      const pres = getPrescription(week, ex.id);
+      const targetKg = roundToStep(ex.maxKg * (pres.pct / 100), ex.step);
+      if (!state.drafts[key]) {
+        state.drafts[key] = {
+          note: '',
+          sets: Array.from({ length: pres.sets }, (_, i) => ({
+            setNumber: i + 1,
+            actualKg: targetKg,
+            repsDone: pres.reps,
+            done: false
+          }))
+        };
+      }
+      return state.drafts[key];
+    }
+
+    function showToast(msg, colorClass = 'bg-emerald-400') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-dot').className = `w-2 h-2 rounded-full ${colorClass}`;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function showConfirm(title, text, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-text').textContent = text;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const cleanup = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('confirm-cancel').onclick = cleanup;
+      document.getElementById('confirm-ok').onclick = () => { cleanup(); onConfirm(); };
+      modal.onclick = (e) => { if (e.target === modal) cleanup(); };
+    }
+
+    // =========================================================================
+    // 3. PAUSEN-TIMER MIT WEB-AUDIO-PIEPTON
+    // =========================================================================
+    let timerRemaining = state.timerDuration || 90;
+    let timerTotal = state.timerDuration || 90;
+    let timerInterval = null;
+    let timerRunning = false;
+
+    function playBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const playTone = (freq, start, dur) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.18, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + dur);
+        };
+        playTone(880, ctx.currentTime, 0.14);
+        playTone(1174.66, ctx.currentTime + 0.18, 0.24);
+      } catch (e) {}
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timer-display').textContent = formatTime(timerRemaining);
+      const pct = timerTotal > 0 ? Math.max(0, Math.min(100, (timerRemaining / timerTotal) * 100)) : 0;
+      document.getElementById('timer-progress').style.width = `${pct}%`;
+      document.getElementById('timer-start-pause').textContent = timerRunning ? 'Pause' : 'Start';
+      document.getElementById('header-timer-label').textContent = timerRunning ? formatTime(timerRemaining) : 'Timer';
+      const status = document.getElementById('timer-status');
+      if (timerRemaining === 0) {
+        status.textContent = 'Fertig!';
+        status.className = 'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400';
+      } else if (timerRunning) {
+        status.textContent = 'Läuft';
+        status.className = 'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400';
+      } else {
+        status.textContent = 'Bereit';
+        status.className = 'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-800 text-slate-300';
+      }
+    }
+
+    function openTimerBar() {
+      document.getElementById('timer-bar').classList.remove('hidden');
+      updateTimerUI();
+    }
+
+    function startTimer(customDuration = null) {
+      if (customDuration !== null) {
+        timerTotal = customDuration;
+        timerRemaining = customDuration;
+        state.timerDuration = customDuration;
+        saveState(false);
+      } else if (timerRemaining <= 0) {
+        timerRemaining = timerTotal;
+      }
+      clearInterval(timerInterval);
+      timerRunning = true;
+      openTimerBar();
+      timerInterval = setInterval(() => {
+        timerRemaining -= 1;
+        if (timerRemaining <= 0) {
+          timerRemaining = 0;
+          timerRunning = false;
+          clearInterval(timerInterval);
+          playBeep();
+          showToast('Pause beendet – nächster Satz!', 'bg-amber-400');
+          if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+        }
+        updateTimerUI();
+      }, 1000);
+      updateTimerUI();
+    }
+
+    function pauseTimer() {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      updateTimerUI();
+    }
+
+    document.getElementById('quick-timer-toggle').onclick = () => {
+      const bar = document.getElementById('timer-bar');
+      if (bar.classList.contains('hidden')) openTimerBar();
+      else bar.classList.add('hidden');
+    };
+    document.getElementById('timer-close').onclick = () => document.getElementById('timer-bar').classList.add('hidden');
+    document.getElementById('timer-start-pause').onclick = () => timerRunning ? pauseTimer() : startTimer();
+    document.getElementById('timer-reset').onclick = () => { pauseTimer(); timerRemaining = timerTotal; updateTimerUI(); };
+    document.getElementById('timer-plus15').onclick = () => { timerRemaining += 15; timerTotal = Math.max(timerTotal, timerRemaining); updateTimerUI(); };
+    document.querySelectorAll('.timer-preset').forEach(btn => {
+      btn.onclick = () => startTimer(parseInt(btn.dataset.preset, 10));
+    });
+
+    // =========================================================================
+    // 4. RENDERING: TRAINING (HEUTE)
+    // =========================================================================
+    function renderWeekPills() {
+      const container = document.getElementById('week-pills');
+      container.innerHTML = '';
+      Object.entries(CYCLE_WEEKS).forEach(([num, info]) => {
+        const n = Number(num);
+        const active = n === state.currentWeek;
+        const btn = document.createElement('button');
+        btn.className = `shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition active:scale-95 border ${
+          active
+            ? (info.isDeload ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-600/20' : 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20')
+            : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
+        }`;
+        btn.textContent = info.short;
+        btn.onclick = () => {
+          state.currentWeek = n;
+          saveState(false);
+          renderTraining();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderMuscleFilters() {
+      const container = document.getElementById('muscle-filters');
+      const groups = ['Alle', '★ Favoriten', 'Brust', 'Rücken', 'Schulter', 'Arme', 'Beine'];
+      container.innerHTML = '';
+      groups.forEach(g => {
+        const active = activeMuscleFilter === g;
+        const isFav = g === '★ Favoriten';
+        const btn = document.createElement('button');
+        btn.className = `shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition active:scale-95 border ${
+          active
+            ? (isFav ? 'bg-amber-500/20 text-amber-300 border-amber-400/70' : 'bg-slate-100 text-slate-950 border-white')
+            : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+        }`;
+        btn.textContent = g;
+        btn.onclick = () => { activeMuscleFilter = g; renderMuscleFilters(); renderExerciseList(); };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderExerciseList() {
+      const list = document.getElementById('exercise-list');
+      list.innerHTML = '';
+      const filtered = state.exercises.filter(ex => {
+        if (activeMuscleFilter === 'Alle') return true;
+        if (activeMuscleFilter === '★ Favoriten') return state.favorites.includes(ex.id);
+        return ex.muscle === activeMuscleFilter;
+      });
+      const planExercises = state.exercises.filter(ex => ex.inPlan);
+      const doneCount = planExercises.filter(ex => {
+        const draft = state.drafts[getDraftKey(state.currentWeek, ex.id)];
+        return draft && draft.sets.length > 0 && draft.sets.every(s => s.done);
+      }).length;
+      document.getElementById('week-done-count').textContent = doneCount;
+      document.getElementById('week-total-count').textContent = planExercises.length;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="col-span-full rounded-2xl bg-slate-900 border border-slate-800 border-dashed p-6 text-center">
+            <p class="text-sm font-semibold text-slate-300">Noch keine Favoriten markiert.</p>
+            <p class="text-xs text-slate-500 mt-1">Tippe auf das Stern-Symbol bei einer Übung, um sie hier schnell wiederzufinden.</p>
+          </div>`;
+        return;
+      }
+
+      filtered.forEach(ex => {
+        const pres = getPrescription(state.currentWeek, ex.id);
+        const targetKg = roundToStep(ex.maxKg * (pres.pct / 100), ex.step);
+        const draft = state.drafts[getDraftKey(state.currentWeek, ex.id)];
+        const totalSets = draft ? draft.sets.length : pres.sets;
+        const doneSets = draft ? draft.sets.filter(s => s.done).length : 0;
+        const pctDone = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+        const style = MUSCLE_STYLES[ex.muscle];
+        const isFav = state.favorites.includes(ex.id);
+
+        const card = document.createElement('button');
+        card.className = `text-left w-full rounded-2xl bg-slate-900/95 border ${doneSets === totalSets && totalSets > 0 ? 'border-emerald-500/50' : 'border-slate-800 hover:border-slate-700'} p-3.5 transition active:scale-[0.985] flex flex-col gap-3 shadow-sm`;
+        card.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-[54px] h-[54px] rounded-xl p-1.5 shrink-0 ${style.iconBg}">
+              ${EXERCISE_ICONS[ex.icon] || ''}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${style.badge}">${ex.muscle}</span>
+                  ${!ex.inPlan ? `<span class="text-[10px] font-semibold text-slate-500">Zusatz</span>` : (pres.isOverride ? `<span class="text-[10px] font-semibold text-amber-400">Spezial</span>` : '')}
+                </div>
+                <span data-fav-btn="${ex.id}" title="${isFav ? 'Aus Favoriten entfernen' : 'Als Favorit markieren'}" class="p-1 -m-1 rounded-lg transition active:scale-90 ${isFav ? 'text-amber-400' : 'text-slate-600 hover:text-slate-400'}">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                  </svg>
+                </span>
+              </div>
+              <h3 class="text-sm font-bold text-white leading-snug mt-1 break-words">${ex.name}</h3>
+              <div class="flex items-center gap-2.5 mt-1 text-xs">
+                <span class="font-extrabold text-blue-400 tabular-nums">${formatKg(targetKg)}</span>
+                <span class="text-slate-500">·</span>
+                <span class="text-slate-300 font-medium tabular-nums">${pres.sets}×${pres.reps}</span>
+                <span class="text-slate-500 text-[11px] tabular-nums">(${pres.pct}%)</span>
+              </div>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px] font-medium">
+              <span class="${doneSets === totalSets && totalSets > 0 ? 'text-emerald-400 font-semibold' : 'text-slate-400'}">${doneSets}/${totalSets} Sätze erledigt</span>
+              <span class="text-slate-500 tabular-nums">${pctDone}%</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300 ${doneSets === totalSets && totalSets > 0 ? 'bg-emerald-500' : style.bar}" style="width: ${pctDone}%"></div>
+            </div>
+          </div>
+        `;
+        card.onclick = () => openExerciseDetail(ex.id);
+        const favBtn = card.querySelector(`[data-fav-btn="${ex.id}"]`);
+        if (favBtn) favBtn.onclick = (e) => toggleFavorite(ex.id, e);
+        list.appendChild(card);
+      });
+    }
+
+    function renderTraining() {
+      const w = CYCLE_WEEKS[state.currentWeek];
+      document.getElementById('header-cycle-label').textContent = `Zyklus ${state.currentCycle || 1}`;
+      document.getElementById('header-subtitle').textContent = `${w.label} · ${w.pct}% · ${w.sets}×${w.reps}${w.isDeload ? ' (Deload)' : ''}`;
+      document.getElementById('week-badge').textContent = w.label;
+      document.getElementById('week-meta').textContent = `Basis: ${w.pct}% vom Max · ${w.sets} Sätze × ${w.reps} Wdh.`;
+      document.getElementById('week-deload-tag').classList.toggle('hidden', !w.isDeload);
+      renderWeekPills();
+      renderMuscleFilters();
+      renderExerciseList();
+    }
+
+    // =========================================================================
+    // 5. RENDERING: AKTIVE ÜBUNG (DETAIL)
+    // =========================================================================
+    function updateSaveButtonState(exId) {
+      const dateInput = document.getElementById('active-date');
+      const selectedDate = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().slice(0, 10);
+      const hasExisting = state.history.some(
+        h => h.dateISO.slice(0, 10) === selectedDate && h.week === state.currentWeek && h.exerciseId === exId
+      );
+      const saveBtn = document.getElementById('save-session-btn');
+      saveBtn.className = hasExisting
+        ? 'w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/25 active:scale-[0.98] transition flex items-center justify-center gap-2'
+        : 'w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-600/25 active:scale-[0.98] transition flex items-center justify-center gap-2';
+      saveBtn.innerHTML = `
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        Einheit beenden
+      `;
+    }
+
+    function openExerciseDetail(exId) {
+      activeExerciseId = exId;
+      document.getElementById('view-training').classList.add('hidden');
+      document.getElementById('view-maxes').classList.add('hidden');
+      document.getElementById('view-history').classList.add('hidden');
+      document.getElementById('view-1rm').classList.add('hidden');
+      document.getElementById('view-active').classList.remove('hidden');
+      const dateInput = document.getElementById('active-date');
+      if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+      renderActiveExercise();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderActiveExercise() {
+      const ex = state.exercises.find(e => e.id === activeExerciseId);
+      if (!ex) return;
+      const w = CYCLE_WEEKS[state.currentWeek];
+      const pres = getPrescription(state.currentWeek, ex.id);
+      const targetKg = roundToStep(ex.maxKg * (pres.pct / 100), ex.step);
+      const style = MUSCLE_STYLES[ex.muscle];
+      const draft = getOrCreateDraft(state.currentWeek, ex);
+
+      document.getElementById('active-week-indicator').textContent = `${w.label} · ${pres.sets}×${pres.reps}`;
+      document.getElementById('active-icon-wrap').className = `w-16 h-16 rounded-2xl p-2 shrink-0 ${style.iconBg}`;
+      document.getElementById('active-icon-wrap').innerHTML = EXERCISE_ICONS[ex.icon] || '';
+      document.getElementById('active-muscle-badge').className = `text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${style.badge}`;
+      document.getElementById('active-muscle-badge').textContent = ex.muscle;
+      document.getElementById('active-code-badge').textContent = `Code: ${ex.code}`;
+      document.getElementById('active-name').textContent = ex.name;
+      document.getElementById('active-max').textContent = formatKg(ex.maxKg);
+      document.getElementById('active-pct').textContent = `${pres.pct}%`;
+      document.getElementById('active-target').textContent = formatKg(targetKg);
+
+      const toggle = document.getElementById('auto-timer-toggle');
+      const knob = document.getElementById('auto-timer-knob');
+      toggle.className = `relative w-11 h-6 rounded-full transition-colors shrink-0 ${state.autoStartTimer ? 'bg-blue-600' : 'bg-slate-700'}`;
+      knob.className = `absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${state.autoStartTimer ? 'translate-x-5' : 'translate-x-0'}`;
+
+      const container = document.getElementById('sets-container');
+      container.innerHTML = '';
+      draft.sets.forEach((s, idx) => {
+        const row = document.createElement('div');
+        row.className = `rounded-2xl border p-3.5 transition ${s.done ? 'bg-emerald-950/25 border-emerald-500/40' : 'bg-slate-900 border-slate-800'}`;
+        row.innerHTML = `
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-extrabold text-white">${idx + 1}</span>
+              <span class="text-xs font-semibold text-slate-400">Soll: <strong class="text-slate-200 tabular-nums">${formatKg(targetKg)}</strong> · ${pres.reps} Wdh.</span>
+            </div>
+            <button data-done="${idx}" class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 ${s.done ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-200 border border-slate-700'}">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              ${s.done ? 'Erledigt' : 'Abhaken'}
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Ist-Gewicht (kg)</span>
+                <button data-apply-all="${idx}" title="Gewicht auf alle offenen Sätze übertragen" class="px-1.5 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-[10px] font-bold text-blue-300 flex items-center gap-0.5 active:scale-95 transition">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                  Alle
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button data-kg-minus="${idx}" class="w-10 h-10 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-90 transition shrink-0">−</button>
+                <input data-kg-input="${idx}" type="number" step="${ex.step}" value="${s.actualKg}" class="w-full h-10 rounded-xl bg-slate-950 border border-slate-700 text-center text-sm font-extrabold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/50" />
+                <button data-kg-plus="${idx}" class="w-10 h-10 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-90 transition shrink-0">+</button>
+              </div>
+            </div>
+            <div>
+              <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Wiederholungen</span>
+              <div class="flex items-center gap-1.5">
+                <button data-rep-minus="${idx}" class="w-10 h-10 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-90 transition shrink-0">−</button>
+                <div class="flex-1 h-10 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center text-sm font-extrabold text-white tabular-nums">${s.repsDone}</div>
+                <button data-rep-plus="${idx}" class="w-10 h-10 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-90 transition shrink-0">+</button>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('[data-kg-minus]').forEach(btn => btn.onclick = () => {
+        const i = Number(btn.dataset.kgMinus);
+        draft.sets[i].actualKg = Math.max(0, roundToStep(Number(draft.sets[i].actualKg) - ex.step, ex.step));
+        saveState(false); renderActiveExercise();
+      });
+      container.querySelectorAll('[data-kg-plus]').forEach(btn => btn.onclick = () => {
+        const i = Number(btn.dataset.kgPlus);
+        draft.sets[i].actualKg = roundToStep(Number(draft.sets[i].actualKg) + ex.step, ex.step);
+        saveState(false); renderActiveExercise();
+      });
+      container.querySelectorAll('[data-kg-input]').forEach(inp => inp.onchange = () => {
+        const i = Number(inp.dataset.kgInput);
+        draft.sets[i].actualKg = Math.max(0, Number(inp.value) || 0);
+        saveState(false);
+      });
+      container.querySelectorAll('[data-apply-all]').forEach(btn => btn.onclick = () => {
+        const i = Number(btn.dataset.applyAll);
+        const weight = Number(draft.sets[i].actualKg) || 0;
+        let updatedCount = 0;
+        draft.sets.forEach((set, idx) => {
+          if (idx !== i && !set.done) { set.actualKg = weight; updatedCount++; }
+        });
+        saveState(false);
+        renderActiveExercise();
+        showToast(updatedCount > 0 ? `${formatKg(weight)} auf ${updatedCount} offene Sätze übertragen` : 'Keine weiteren offenen Sätze vorhanden', 'bg-blue-400');
+      });
+      container.querySelectorAll('[data-rep-minus]').forEach(btn => btn.onclick = () => {
+        const i = Number(btn.dataset.repMinus);
+        draft.sets[i].repsDone = Math.max(0, draft.sets[i].repsDone - 1);
+        saveState(false); renderActiveExercise();
+      });
+      container.querySelectorAll('[data-rep-plus]').forEach(btn => btn.onclick = () => {
+        const i = Number(btn.dataset.repPlus);
+        draft.sets[i].repsDone += 1;
+        saveState(false); renderActiveExercise();
+      });
+      container.querySelectorAll('[data-done]').forEach(btn => btn.onclick = () => {
+        const i = Number(btn.dataset.done);
+        draft.sets[i].done = !draft.sets[i].done;
+        saveState(false);
+        renderActiveExercise();
+        if (draft.sets[i].done && state.autoStartTimer) startTimer(state.timerDuration || 90);
+      });
+
+      const noteEl = document.getElementById('active-note');
+      noteEl.value = draft.note || '';
+      noteEl.oninput = () => { draft.note = noteEl.value; saveState(false); };
+
+      updateSaveButtonState(ex.id);
+    }
+
+    document.getElementById('active-date').onchange = () => {
+      if (activeExerciseId) updateSaveButtonState(activeExerciseId);
+    };
+
+    document.getElementById('auto-timer-toggle').onclick = () => {
+      state.autoStartTimer = !state.autoStartTimer;
+      saveState(false);
+      renderActiveExercise();
+    };
+
+    document.getElementById('add-set-btn').onclick = () => {
+      const ex = state.exercises.find(e => e.id === activeExerciseId);
+      const draft = getOrCreateDraft(state.currentWeek, ex);
+      const last = draft.sets[draft.sets.length - 1] || { actualKg: roundToStep(ex.maxKg * 0.75, ex.step), repsDone: 8 };
+      draft.sets.push({ setNumber: draft.sets.length + 1, actualKg: last.actualKg, repsDone: last.repsDone, done: false });
+      saveState(false);
+      renderActiveExercise();
+    };
+
+    document.getElementById('save-session-btn').onclick = () => {
+      const ex = state.exercises.find(e => e.id === activeExerciseId);
+      const pres = getPrescription(state.currentWeek, ex.id);
+      const targetKg = roundToStep(ex.maxKg * (pres.pct / 100), ex.step);
+      const draft = getOrCreateDraft(state.currentWeek, ex);
+      const now = new Date();
+      const dateInput = document.getElementById('active-date');
+      const selectedDate = (dateInput && dateInput.value) ? dateInput.value : now.toISOString().slice(0, 10);
+      const timePart = now.toISOString().slice(11);
+      const entryDateISO = `${selectedDate}T${timePart}`;
+
+      const existingIdx = state.history.findIndex(
+        h => h.dateISO.slice(0, 10) === selectedDate && h.week === state.currentWeek && h.exerciseId === ex.id
+      );
+
+      if (existingIdx !== -1) {
+        state.history[existingIdx] = {
+          ...state.history[existingIdx],
+          dateISO: entryDateISO,
+          pct: pres.pct,
+          targetKg,
+          targetSets: pres.sets,
+          targetReps: pres.reps,
+          sets: JSON.parse(JSON.stringify(draft.sets)),
+          note: draft.note || ''
+        };
+        saveState(true);
+        showToast('Einheit beendet – Verlauf aktualisiert', 'bg-blue-400');
+      } else {
+        state.history.unshift({
+          id: 'log_' + Date.now(),
+          dateISO: entryDateISO,
+          week: state.currentWeek,
+          exerciseId: ex.id,
+          pct: pres.pct,
+          targetKg,
+          targetSets: pres.sets,
+          targetReps: pres.reps,
+          sets: JSON.parse(JSON.stringify(draft.sets)),
+          note: draft.note || ''
+        });
+        saveState(true);
+        showToast('Einheit beendet & im Verlauf gespeichert', 'bg-emerald-400');
+      }
+      switchTab('training');
+    };
+
+    // =========================================================================
+    // 6. RENDERING: MAX-WERTE & BACKUP
+    // =========================================================================
+    function renderMaxes() {
+      document.getElementById('header-cycle-label').textContent = `Zyklus ${state.currentCycle || 1}`;
+      const genCycleEl = document.getElementById('generator-current-cycle');
+      if (genCycleEl) genCycleEl.textContent = `Zyklus ${state.currentCycle || 1}`;
+
+      const list = document.getElementById('maxes-list');
+      list.innerHTML = '';
+      state.exercises.forEach(ex => {
+        const style = MUSCLE_STYLES[ex.muscle] || MUSCLE_STYLES.Brust;
+        const row = document.createElement('div');
+        row.className = 'rounded-2xl bg-slate-900 border border-slate-800 p-3 flex items-center gap-3';
+        row.innerHTML = `
+          <div class="w-11 h-11 rounded-xl p-1.5 shrink-0 ${style.iconBg}">${EXERCISE_ICONS[ex.icon] || ''}</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-bold text-white leading-snug break-words">${ex.name}</div>
+            <div class="text-[11px] text-slate-400">${ex.muscle} · Code: ${ex.code}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="w-20">
+              <label class="block text-[9px] uppercase font-bold text-slate-500 mb-0.5 text-center">Max (kg)</label>
+              <input data-max-id="${ex.id}" type="number" step="0.5" value="${ex.maxKg}" class="w-full rounded-lg bg-slate-950 border border-slate-700 py-1.5 text-center text-sm font-bold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/50" />
+            </div>
+            <div class="w-16">
+              <label class="block text-[9px] uppercase font-bold text-slate-500 mb-0.5 text-center">Schritt</label>
+              <select data-step-id="${ex.id}" class="w-full rounded-lg bg-slate-950 border border-slate-700 py-1.5 text-center text-xs font-bold text-slate-200 focus:outline-none">
+                <option value="0.5" ${ex.step === 0.5 ? 'selected' : ''}>0,5</option>
+                <option value="2.5" ${ex.step === 2.5 ? 'selected' : ''}>2,5</option>
+              </select>
+            </div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      list.querySelectorAll('[data-max-id]').forEach(inp => inp.onchange = () => {
+        const ex = state.exercises.find(e => e.id === inp.dataset.maxId);
+        if (ex) { ex.maxKg = Math.max(0, Number(inp.value) || 0); saveState(true); showToast('Max-Wert aktualisiert', 'bg-blue-400'); }
+      });
+      list.querySelectorAll('[data-step-id]').forEach(sel => sel.onchange = () => {
+        const ex = state.exercises.find(e => e.id === sel.dataset.stepId);
+        if (ex) { ex.step = Number(sel.value) || 0.5; saveState(true); showToast('Schrittweite gespeichert', 'bg-blue-400'); }
+      });
+
+      initSupabaseUI();
+    }
+
+    // =========================================================================
+    // 6B. SUPABASE CLOUD-SYNC (V1.3 - AUTO-SYNC + OPTION A SNAPSHOT REST API)
+    // =========================================================================
+    function loadSupabaseConfig() {
+      try {
+        const raw = localStorage.getItem(SUPABASE_CFG_KEY);
+        if (raw) return { autoSync: true, ...JSON.parse(raw) };
+      } catch (e) {}
+      return { url: '', key: '', profileId: 'default', lastSync: '', autoSync: true };
+    }
+
+    function saveSupabaseConfig(cfg) {
+      try { localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    }
+
+    function setSupabaseError(msg = '') {
+      const el = document.getElementById('sb-error-detail');
+      if (!el) return;
+      if (!msg) {
+        el.textContent = '';
+        el.classList.add('hidden');
+      } else {
+        el.textContent = `Fehler: ${msg}`;
+        el.classList.remove('hidden');
+      }
+    }
+
+    function updateSupabaseBadge(text, style = 'idle') {
+      const badge = document.getElementById('sb-status-badge');
+      if (!badge) return;
+      badge.textContent = text;
+      if (style === 'ok') badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+      else if (style === 'busy') badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0';
+      else if (style === 'err') badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0';
+      else badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700 shrink-0';
+    }
+
+    function getCleanSupabaseInputs() {
+      let url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
+      url = url.replace(/\/rest\/v1$/i, '');
+      const key = (document.getElementById('sb-key-input')?.value || '').trim();
+      const profileId = (document.getElementById('sb-profile-input')?.value || 'default').trim() || 'default';
+      return { url, key, profileId };
+    }
+
+    function renderAutoSyncToggle() {
+      const cfg = loadSupabaseConfig();
+      const btn = document.getElementById('sb-auto-sync-toggle');
+      const knob = document.getElementById('sb-auto-sync-knob');
+      if (!btn || !knob) return;
+      const enabled = cfg.autoSync !== false;
+      btn.className = `relative w-11 h-6 rounded-full transition-colors shrink-0 ${enabled ? 'bg-emerald-600' : 'bg-slate-700'}`;
+      knob.className = `absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0'}`;
+    }
+
+    function initSupabaseUI() {
+      const urlEl = document.getElementById('sb-url-input');
+      const keyEl = document.getElementById('sb-key-input');
+      const profEl = document.getElementById('sb-profile-input');
+      const lastSyncEl = document.getElementById('sb-last-sync');
+      if (!urlEl || !keyEl || !profEl) return;
+
+      const cfg = loadSupabaseConfig();
+      urlEl.value = cfg.url || '';
+      keyEl.value = cfg.key || '';
+      profEl.value = cfg.profileId || 'default';
+      if (lastSyncEl && cfg.lastSync) lastSyncEl.textContent = `Letzter Sync: ${cfg.lastSync}`;
+      renderAutoSyncToggle();
+
+      if (cfg.url && cfg.key) updateSupabaseBadge(cfg.autoSync !== false ? 'Auto-Sync' : 'Konfiguriert', 'ok');
+      else updateSupabaseBadge('Nicht verbunden', 'idle');
+
+      const persistInputs = () => {
+        const current = getCleanSupabaseInputs();
+        if (urlEl.value !== current.url) urlEl.value = current.url;
+        saveSupabaseConfig({ ...loadSupabaseConfig(), ...current });
+        if (current.url && current.key) updateSupabaseBadge(loadSupabaseConfig().autoSync !== false ? 'Auto-Sync' : 'Konfiguriert', 'ok');
+        else updateSupabaseBadge('Nicht verbunden', 'idle');
+      };
+      urlEl.onchange = persistInputs;
+      keyEl.onchange = persistInputs;
+      profEl.onchange = persistInputs;
+    }
+
+    document.getElementById('sb-auto-sync-toggle').onclick = () => {
+      const cfg = loadSupabaseConfig();
+      cfg.autoSync = cfg.autoSync === false ? true : false;
+      saveSupabaseConfig(cfg);
+      renderAutoSyncToggle();
+      if (cfg.url && cfg.key) {
+        updateSupabaseBadge(cfg.autoSync ? 'Auto-Sync' : 'Konfiguriert', 'ok');
+      }
+      showToast(cfg.autoSync ? 'Auto-Sync aktiviert' : 'Auto-Sync deaktiviert', 'bg-emerald-400');
+    };
+
+    async function pushToSupabase(silent = false) {
+      const stored = loadSupabaseConfig();
+      const inputs = getCleanSupabaseInputs();
+      const url = inputs.url || (stored.url || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+      const key = inputs.key || (stored.key || '').trim();
+      const profileId = inputs.profileId || stored.profileId || 'default';
+
+      if (!url || !key) {
+        if (!silent) showToast('Bitte Project URL und Anon Key eintragen', 'bg-amber-400');
+        return false;
+      }
+      if (navigator.onLine === false) return false;
+
+      saveSupabaseConfig({ ...stored, url, key, profileId });
+      updateSupabaseBadge('Speichert…', 'busy');
+      setSupabaseError('');
+      try {
+        const res = await fetch(`${url}/rest/v1/kraftplan_state?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': key,
+            'Authorization': `Bearer ${key}`,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
+            id: profileId,
+            data: { appVersion: APP_VERSION, state },
+            updated_at: new Date().toISOString()
+          }])
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText}`);
+        }
+        const nowStr = new Date().toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        saveSupabaseConfig({ ...loadSupabaseConfig(), url, key, profileId, lastSync: nowStr });
+        const lastSyncEl = document.getElementById('sb-last-sync');
+        if (lastSyncEl) lastSyncEl.textContent = `Letzter Sync: ${nowStr}`;
+        updateSupabaseBadge(loadSupabaseConfig().autoSync !== false ? 'Auto-Sync' : 'Synchron', 'ok');
+        if (!silent) showToast('In Supabase gespeichert!', 'bg-emerald-400');
+        return true;
+      } catch (err) {
+        console.error('Supabase Push Fehler:', err);
+        updateSupabaseBadge('Fehler', 'err');
+        setSupabaseError(err.message || String(err));
+        if (!silent) showToast('Cloud-Speichern fehlgeschlagen', 'bg-rose-400');
+        return false;
+      }
+    }
+
+    async function pullFromSupabase(silent = false) {
+      const stored = loadSupabaseConfig();
+      const inputs = getCleanSupabaseInputs();
+      const url = inputs.url || (stored.url || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+      const key = inputs.key || (stored.key || '').trim();
+      const profileId = inputs.profileId || stored.profileId || 'default';
+
+      if (!url || !key) {
+        if (!silent) showToast('Bitte Project URL und Anon Key eintragen', 'bg-amber-400');
+        return false;
+      }
+      if (navigator.onLine === false) return false;
+
+      saveSupabaseConfig({ ...stored, url, key, profileId });
+      updateSupabaseBadge('Lädt…', 'busy');
+      setSupabaseError('');
+      try {
+        const res = await fetch(`${url}/rest/v1/kraftplan_state?id=eq.${encodeURIComponent(profileId)}&select=data,updated_at`, {
+          method: 'GET',
+          headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText}`);
+        }
+        const rows = await res.json();
+        if (!Array.isArray(rows) || rows.length === 0) {
+          updateSupabaseBadge('Leer', 'idle');
+          if (!silent) showToast('Kein Cloud-Snapshot für diese Profil-ID gefunden', 'bg-amber-400');
+          return false;
+        }
+        const payload = rows[0].data;
+        const candidate = (payload && payload.state && Array.isArray(payload.state.exercises))
+          ? payload.state
+          : (payload && Array.isArray(payload.exercises) ? payload : null);
+        if (!candidate) throw new Error('Ungültiges Snapshot-Format');
+
+        const localTs = Date.parse(state.updatedAt || 0) || 0;
+        const remoteTs = Date.parse(candidate.updatedAt || rows[0].updated_at || 0) || 0;
+        if (silent && remoteTs <= localTs) {
+          updateSupabaseBadge(loadSupabaseConfig().autoSync !== false ? 'Auto-Sync' : 'Synchron', 'ok');
+          return false;
+        }
+
+        state = candidate;
+        if (!state.currentCycle) state.currentCycle = 1;
+        if (!Array.isArray(state.favorites)) state.favorites = [];
+        if (!state.drafts) state.drafts = {};
+        if (!Array.isArray(state.history)) state.history = [];
+        saveState(false);
+
+        const nowStr = new Date().toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        saveSupabaseConfig({ ...loadSupabaseConfig(), url, key, profileId, lastSync: nowStr });
+        const lastSyncEl = document.getElementById('sb-last-sync');
+        if (lastSyncEl) lastSyncEl.textContent = `Letzter Sync: ${nowStr}`;
+        updateSupabaseBadge(loadSupabaseConfig().autoSync !== false ? 'Auto-Sync' : 'Synchron', 'ok');
+
+        if (activeTab === 'training') renderTraining();
+        else if (activeTab === 'maxes') renderMaxes();
+        else if (activeTab === 'rm') renderOneRepMaxCalculator();
+        else if (activeTab === 'history') renderHistory();
+
+        showToast(silent ? 'Neuer Stand aus Cloud geladen' : 'Aus Supabase geladen!', 'bg-emerald-400');
+        return true;
+      } catch (err) {
+        console.error('Supabase Pull Fehler:', err);
+        updateSupabaseBadge('Fehler', 'err');
+        setSupabaseError(err.message || String(err));
+        if (!silent) showToast('Cloud-Laden fehlgeschlagen', 'bg-rose-400');
+        return false;
+      }
+    }
+
+    function scheduleSupabaseAutoSync() {
+      const cfg = loadSupabaseConfig();
+      if (cfg.autoSync === false || !cfg.url || !cfg.key) return;
+      clearTimeout(autoSyncTimer);
+      autoSyncTimer = setTimeout(() => { pushToSupabase(true); }, 1500);
+    }
+
+    document.getElementById('sb-push-btn').onclick = () => pushToSupabase(false);
+    document.getElementById('sb-pull-btn').onclick = () => pullFromSupabase(false);
+
+    document.getElementById('generate-next-cycle-btn').onclick = () => {
+      const incDb = Math.max(0, Number(document.getElementById('cycle-inc-db').value) || 0);
+      const incBb = Math.max(0, Number(document.getElementById('cycle-inc-bb').value) || 0);
+      const nextCycle = (state.currentCycle || 1) + 1;
+      showConfirm(
+        `Zyklus ${nextCycle} starten?`,
+        `Kurzhanteln werden um +${formatKg(incDb)} und Langhanteln um +${formatKg(incBb)} erhöht. Die Trainingsansicht springt auf Woche 1 zurück. Dein gespeicherter Verlauf bleibt vollständig erhalten.`,
+        () => {
+          state.exercises.forEach(ex => {
+            const inc = ex.step >= 2.5 ? incBb : incDb;
+            ex.maxKg = roundToStep(ex.maxKg + inc, ex.step);
+          });
+          state.currentCycle = nextCycle;
+          state.currentWeek = 1;
+          state.drafts = {};
+          saveState(true);
+          renderMaxes();
+          showToast(`Zyklus ${nextCycle} gestartet (Woche 1)`, 'bg-emerald-400');
+        }
+      );
+    };
+
+    document.getElementById('export-json-btn').onclick = () => {
+      const payload = { appVersion: APP_VERSION, exportedAt: new Date().toISOString(), state };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kraftplan-v${APP_VERSION}-backup-${getLocalTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Backup (v${APP_VERSION}) heruntergeladen`, 'bg-blue-400');
+    };
+
+    document.getElementById('import-json-input').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const candidate = (parsed && parsed.state && Array.isArray(parsed.state.exercises))
+            ? parsed.state
+            : (parsed && Array.isArray(parsed.exercises) ? parsed : null);
+          if (candidate) {
+            state = candidate;
+            if (!state.currentCycle) state.currentCycle = 1;
+            if (!Array.isArray(state.favorites)) state.favorites = [];
+            if (!state.drafts) state.drafts = {};
+            if (!Array.isArray(state.history)) state.history = [];
+            saveState(true);
+            renderMaxes();
+            showToast('Backup erfolgreich importiert', 'bg-emerald-400');
+          } else {
+            showToast('Ungültiges Backup-Format', 'bg-rose-400');
+          }
+        } catch {
+          showToast('Fehler beim Lesen der JSON-Datei', 'bg-rose-400');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    document.getElementById('reset-data-btn').onclick = () => {
+      showConfirm(
+        'Alle Daten leeren?',
+        'Verlauf, Tages-Haken, Favoriten und Max-Werte (auf 0 kg) werden geleert, damit du sauber importieren kannst.',
+        () => {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(SEED_FLAG_KEY);
+          state = {
+            currentCycle: 1,
+            currentWeek: 1,
+            lastActiveDate: getLocalTodayISO(),
+            autoStartTimer: true,
+            timerDuration: 90,
+            exercises: JSON.parse(JSON.stringify(DEFAULT_EXERCISES)),
+            favorites: [],
+            drafts: {},
+            history: []
+          };
+          saveState(true);
+          renderMaxes();
+          showToast('Alle Daten geleert', 'bg-amber-400');
+        }
+      );
+    };
+
+    document.getElementById('reload-seed-btn').onclick = () => {
+      showConfirm(
+        'Excel-Startdaten neu laden?',
+        'Die Seed-Einträge aus deinem Excel-Zyklus 1 werden wiederhergestellt (eigene Einträge bleiben erhalten).',
+        () => {
+          const seedEntries = buildExcelSeedHistory();
+          const seedIds = new Set(seedEntries.map(s => s.id));
+          const customEntries = (state.history || []).filter(h => !seedIds.has(h.id));
+          state.history = [...seedEntries, ...customEntries].sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+          try { localStorage.setItem(SEED_FLAG_KEY, '1'); } catch (e) {}
+          saveState(true);
+          if (activeTab === 'history') renderHistoryList();
+          showToast('Excel-Startdaten neu geladen', 'bg-emerald-400');
+        }
+      );
+    };
+
+    // =========================================================================
+    // 7. RENDERING: VERLAUF & KALENDER
+    // =========================================================================
+    function updateHistoryExerciseOptions() {
+      const select = document.getElementById('history-filter');
+      if (!select) return;
+      const prevVal = select.value || 'all';
+      select.innerHTML = `<option value="all">Alle Übungen</option>` +
+        state.exercises.map(ex => `<option value="${ex.id}">${ex.name}</option>`).join('');
+      const stillValid = prevVal === 'all' || state.exercises.some(ex => ex.id === prevVal);
+      select.value = stillValid ? prevVal : 'all';
+    }
+
+    function renderHistoryCalendar() {
+      const grid = document.getElementById('history-calendar-grid');
+      const label = document.getElementById('calendar-month-label');
+      if (!grid || !label) return;
+
+      const year = calendarMonthDate.getFullYear();
+      const month = calendarMonthDate.getMonth();
+      label.textContent = calendarMonthDate.toLocaleDateString('de-AT', { month: 'long', year: 'numeric' });
+
+      const trainingDates = new Set((state.history || []).map(h => (h.dateISO || '').slice(0, 10)).filter(Boolean));
+      const firstDay = new Date(year, month, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayStr = getLocalTodayISO();
+
+      grid.innerHTML = '';
+      for (let i = 0; i < startOffset; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'h-6';
+        grid.appendChild(empty);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const hasTraining = trainingDates.has(iso);
+        const isSelected = selectedHistoryDate === iso;
+        const isToday = iso === todayStr;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'h-6 rounded text-[10px] font-semibold tabular-nums flex flex-col items-center justify-center relative transition active:scale-90 ';
+        if (isSelected) cls += 'bg-blue-600 text-white ring-1 ring-blue-300';
+        else if (hasTraining) cls += 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25';
+        else if (isToday) cls += 'bg-slate-800 text-white border border-slate-600';
+        else cls += 'text-slate-400 hover:bg-slate-800/70';
+        btn.className = cls;
+        btn.innerHTML = `<span>${day}</span>${hasTraining ? `<span class="w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-emerald-400'} -mt-0.5"></span>` : ''}`;
+        btn.onclick = () => {
+          selectedHistoryDate = (selectedHistoryDate === iso) ? '' : iso;
+          const clearBtn = document.getElementById('history-date-clear');
+          if (clearBtn) clearBtn.classList.toggle('hidden', !selectedHistoryDate);
+          renderHistoryCalendar();
+          renderHistoryList();
+        };
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderHistory() {
+      const clearBtn = document.getElementById('history-date-clear');
+      const select = document.getElementById('history-filter');
+      updateHistoryExerciseOptions();
+
+      if (select) select.onchange = renderHistoryList;
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !selectedHistoryDate);
+        clearBtn.onclick = () => {
+          selectedHistoryDate = '';
+          clearBtn.classList.add('hidden');
+          renderHistoryCalendar();
+          renderHistoryList();
+        };
+      }
+
+      const prevBtn = document.getElementById('calendar-prev-month');
+      const nextBtn = document.getElementById('calendar-next-month');
+      const todayBtn = document.getElementById('calendar-today-btn');
+      if (prevBtn) prevBtn.onclick = () => { calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() - 1, 1); renderHistoryCalendar(); };
+      if (nextBtn) nextBtn.onclick = () => { calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() + 1, 1); renderHistoryCalendar(); };
+      if (todayBtn) todayBtn.onclick = () => { const now = new Date(); calendarMonthDate = new Date(now.getFullYear(), now.getMonth(), 1); renderHistoryCalendar(); };
+
+      renderHistoryCalendar();
+      renderHistoryList();
+    }
+
+    function renderProgressChart(filter) {
+      const container = document.getElementById('progress-chart-container');
+      const statsEl = document.getElementById('chart-stats');
+      const badgeEl = document.getElementById('chart-exercise-badge');
+      const subtitleEl = document.getElementById('chart-subtitle');
+
+      if (filter === 'all') {
+        badgeEl.classList.add('hidden');
+        statsEl.classList.add('hidden');
+        subtitleEl.textContent = 'Wähle oben eine Übung für das Diagramm';
+        container.innerHTML = `
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800/80 border-dashed py-6 px-4 text-center">
+            <p class="text-xs font-medium text-slate-400">Tippe auf eine Übung in der Liste oder wähle sie oben aus, um den Gewichtsverlauf anzuzeigen.</p>
+          </div>`;
+        return;
+      }
+
+      const ex = state.exercises.find(e => e.id === filter);
+      if (!ex) return;
+      const style = MUSCLE_STYLES[ex.muscle] || MUSCLE_STYLES.Brust;
+      badgeEl.className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${style.badge}`;
+      badgeEl.textContent = ex.muscle;
+      badgeEl.classList.remove('hidden');
+      subtitleEl.textContent = `${ex.name} · Max. Gewicht pro Einheit`;
+
+      const points = state.history
+        .filter(h => h.exerciseId === filter)
+        .sort((a, b) => new Date(a.dateISO) - new Date(b.dateISO))
+        .map(h => {
+          const maxActual = (h.sets || []).reduce((m, s) => Math.max(m, Number(s.actualKg) || 0), 0);
+          return { date: new Date(h.dateISO), kg: maxActual > 0 ? maxActual : Number(h.targetKg) || 0 };
+        });
+
+      statsEl.classList.remove('hidden');
+      document.getElementById('stat-count').textContent = points.length;
+      if (points.length > 0) {
+        const last = points[points.length - 1].kg;
+        const best = Math.max(...points.map(p => p.kg));
+        document.getElementById('stat-last').textContent = formatKg(last);
+        document.getElementById('stat-best').textContent = formatKg(best);
+      } else {
+        document.getElementById('stat-last').textContent = '–';
+        document.getElementById('stat-best').textContent = '–';
+      }
+
+      if (points.length < 2) {
+        container.innerHTML = `
+          <div class="rounded-xl bg-slate-950/60 border border-slate-800/80 border-dashed py-6 px-4 text-center">
+            <p class="text-xs font-medium text-slate-400">Mindestens 2 gespeicherte Einheiten für diese Übung nötig, um den Fortschritt als Linie zu zeichnen.</p>
+          </div>`;
+        return;
+      }
+
+      const w = 360, h = 155;
+      const padL = 44, padR = 16, padT = 16, padB = 28;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const kgs = points.map(p => p.kg);
+      const minRaw = Math.min(...kgs);
+      const maxRaw = Math.max(...kgs);
+      const minKg = Math.max(0, Math.floor((minRaw - (maxRaw === minRaw ? 2 : (maxRaw - minRaw) * 0.2)) * 2) / 2);
+      const maxKg = Math.ceil((maxRaw + (maxRaw === minRaw ? 2 : (maxRaw - minRaw) * 0.2)) * 2) / 2;
+      const span = Math.max(0.5, maxKg - minKg);
+      const getX = i => padL + (i / (points.length - 1)) * plotW;
+      const getY = kg => padT + plotH - ((kg - minKg) / span) * plotH;
+      const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${getX(i).toFixed(1)},${getY(p.kg).toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L${getX(points.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)} L${padL},${(padT + plotH).toFixed(1)} Z`;
+
+      const yTicks = [minKg, (minKg + maxKg) / 2, maxKg];
+      const gridSvg = yTicks.map(v => {
+        const y = getY(v).toFixed(1);
+        const label = Number.isInteger(v) ? v : v.toFixed(1).replace('.', ',');
+        return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#1e293b" stroke-dasharray="3 3" stroke-width="1"/>
+          <text x="${padL - 6}" y="${Number(y) + 3.5}" text-anchor="end" fill="#64748b" font-size="9" font-weight="600">${label} kg</text>`;
+      }).join('');
+
+      const dotsSvg = points.map((p, i) => {
+        const cx = getX(i).toFixed(1);
+        const cy = getY(p.kg).toFixed(1);
+        const showLabel = i === 0 || i === points.length - 1 || points.length <= 6;
+        const dateLabel = p.date.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' });
+        return `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+          ${showLabel ? `<text x="${cx}" y="${h - 8}" text-anchor="middle" fill="#64748b" font-size="9" font-weight="600">${dateLabel}</text>` : ''}`;
+      }).join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible">
+          <defs>
+            <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          ${gridSvg}
+          <path d="${areaPath}" fill="url(#chartGrad)"/>
+          <path d="${linePath}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          ${dotsSvg}
+        </svg>
+      `;
+    }
+
+    function renderHistoryList() {
+      const select = document.getElementById('history-filter');
+      const filter = select ? select.value : 'all';
+      renderProgressChart(filter);
+
+      const container = document.getElementById('history-list');
+      const items = state.history.filter(h => {
+        const matchesExercise = filter === 'all' || h.exerciseId === filter;
+        const matchesDate = !selectedHistoryDate || (h.dateISO || '').slice(0, 10) === selectedHistoryDate;
+        return matchesExercise && matchesDate;
+      });
+
+      if (items.length === 0) {
+        const hasActiveFilter = filter !== 'all' || Boolean(selectedHistoryDate);
+        container.innerHTML = `
+          <div class="rounded-2xl bg-slate-900 border border-slate-800 border-dashed p-8 text-center">
+            <p class="text-sm font-semibold text-slate-300">${hasActiveFilter ? 'Keine Einträge für diese Filterkombination.' : 'Noch keine Einheiten gespeichert.'}</p>
+            <p class="text-xs text-slate-500 mt-1">${hasActiveFilter ? 'Wähle ein anderes Datum oder setze den Filter zurück.' : 'Öffne eine Übung unter „Training“ und tippe auf „Einheit beenden“.'}</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      items.forEach(entry => {
+        const ex = state.exercises.find(e => e.id === entry.exerciseId) || { id: entry.exerciseId, name: 'Übung', muscle: 'Brust', icon: 'bench' };
+        const style = MUSCLE_STYLES[ex.muscle] || MUSCLE_STYLES.Brust;
+        const d = new Date(entry.dateISO);
+        const dateStr = d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const timeStr = d.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2.5';
+        card.innerHTML = `
+          <div data-history-head="${entry.exerciseId}" class="flex items-center gap-3 cursor-pointer rounded-xl -m-1 p-1 hover:bg-slate-800/40 transition">
+            <div class="w-10 h-10 rounded-xl p-1.5 shrink-0 ${style.iconBg}">${EXERCISE_ICONS[ex.icon] || ''}</div>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-sm font-bold text-white leading-snug break-words">${ex.name}</h3>
+              <p class="text-[11px] text-slate-400">${dateStr} · ${timeStr} · <strong class="text-slate-300">Woche ${entry.week}</strong> (${entry.pct}% · Soll: ${formatKg(entry.targetKg)})</p>
+            </div>
+            <button data-delete-log="${entry.id}" title="Eintrag löschen" class="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 active:scale-95 transition shrink-0" aria-label="Eintrag löschen">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                <line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
+              </svg>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${(entry.sets || []).map((s, idx) => `
+              <span class="px-2 py-1 rounded-lg text-[11px] font-semibold tabular-nums ${s.done ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25' : 'bg-slate-800 text-slate-400'}">
+                S${idx + 1}: ${formatKg(s.actualKg)} × ${s.repsDone}
+              </span>
+            `).join('')}
+          </div>
+          ${entry.note ? `<p class="text-xs text-slate-300 bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2">📝 ${entry.note}</p>` : ''}
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('[data-history-head]').forEach(head => {
+        head.onclick = (e) => {
+          if (e.target.closest('[data-delete-log]')) return;
+          const exId = head.dataset.historyHead;
+          if (!select) return;
+          select.value = (select.value === exId) ? 'all' : exId;
+          renderHistoryList();
+          document.getElementById('progress-chart-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+      });
+
+      container.querySelectorAll('[data-delete-log]').forEach(btn => {
+        btn.onclick = () => {
+          const logId = btn.dataset.deleteLog;
+          showConfirm(
+            'Eintrag löschen?',
+            'Möchtest du diesen Verlaufseintrag wirklich dauerhaft entfernen?',
+            () => {
+              state.history = state.history.filter(h => h.id !== logId);
+              saveState(true);
+              renderHistoryCalendar();
+              renderHistoryList();
+              showToast('Eintrag gelöscht', 'bg-rose-400');
+            }
+          );
+        };
+      });
+    }
+
+    // =========================================================================
+    // 7B. 1RM-RECHNER (V1.1)
+    // =========================================================================
+    function calculateOneRepMax(weight, reps, formula) {
+      const w = Math.max(0, Number(weight) || 0);
+      const r = Math.max(1, Math.min(30, Math.floor(Number(reps) || 1)));
+      if (w <= 0) return 0;
+      if (r === 1) return w;
+      if (formula === 'brzycki') {
+        const denom = Math.max(1, 37 - r);
+        return (w * 36) / denom;
+      }
+      return w * (1 + r / 30);
+    }
+
+    function renderOneRepMaxCalculator() {
+      const select = document.getElementById('rm-exercise-select');
+      const weightInput = document.getElementById('rm-weight-input');
+      const repsInput = document.getElementById('rm-reps-input');
+      const formulaSelect = document.getElementById('rm-formula-select');
+      const resultEl = document.getElementById('rm-result-value');
+      const roundedEl = document.getElementById('rm-rounded-hint');
+      const formulaHintEl = document.getElementById('rm-formula-hint');
+      const zonesEl = document.getElementById('rm-zones-grid');
+      if (!select || !weightInput || !repsInput || !formulaSelect) return;
+
+      const prevSelected = select.value;
+      select.innerHTML = state.exercises
+        .map(ex => `<option value="${ex.id}">${ex.name} (Max: ${formatKg(ex.maxKg)})</option>`)
+        .join('');
+      if (prevSelected && state.exercises.some(e => e.id === prevSelected)) {
+        select.value = prevSelected;
+      }
+
+      const updateCalc = () => {
+        const ex = state.exercises.find(e => e.id === select.value) || state.exercises[0];
+        const step = ex ? ex.step : 0.5;
+        const raw1RM = calculateOneRepMax(weightInput.value, repsInput.value, formulaSelect.value);
+        const rounded1RM = roundToStep(raw1RM, step);
+
+        resultEl.textContent = formatKg(raw1RM);
+        roundedEl.textContent = `Gerundet (${step}): ${formatKg(rounded1RM)}`;
+        formulaHintEl.textContent = formulaSelect.value === 'brzycki' ? 'Brzycki' : 'Epley';
+
+        const pcts = [60, 70, 75, 80, 85];
+        zonesEl.innerHTML = pcts.map(pct => {
+          const val = roundToStep(rounded1RM * (pct / 100), step);
+          return `
+            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2">
+              <div class="text-[10px] font-bold text-slate-400">${pct}%</div>
+              <div class="text-xs font-extrabold text-white tabular-nums mt-0.5">${formatKg(val)}</div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      select.onchange = updateCalc;
+      weightInput.oninput = updateCalc;
+      repsInput.oninput = updateCalc;
+      formulaSelect.onchange = updateCalc;
+
+      document.getElementById('rm-apply-btn').onclick = () => {
+        const ex = state.exercises.find(e => e.id === select.value);
+        if (!ex) return;
+        const raw1RM = calculateOneRepMax(weightInput.value, repsInput.value, formulaSelect.value);
+        const rounded1RM = roundToStep(raw1RM, ex.step);
+        if (rounded1RM <= 0) {
+          showToast('Bitte zuerst Gewicht & Wiederholungen eingeben', 'bg-amber-400');
+          return;
+        }
+        ex.maxKg = rounded1RM;
+        saveState(true);
+        renderOneRepMaxCalculator();
+        showToast(`${ex.name}: Max auf ${formatKg(rounded1RM)} gesetzt`, 'bg-emerald-400');
+      };
+
+      updateCalc();
+    }
+
+    function updateOnlineStatusUI() {
+      const isOnline = navigator.onLine !== false;
+      const badge = document.getElementById('offline-status-badge');
+      const dot = document.getElementById('offline-status-dot');
+      const text = document.getElementById('offline-status-text');
+      if (!badge || !dot || !text) return;
+
+      if (isOnline) {
+        badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-950/60 text-emerald-300 border border-emerald-700/50';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        text.textContent = 'Cache aktiv';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-950/70 text-amber-300 border border-amber-600/60';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        text.textContent = 'Offline';
+      }
+    }
+
+    function registerEmbeddedServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      if (window.location.protocol === 'file:') return;
+      try {
+        const swCode = `
+          const CACHE_NAME = 'kraftplan-shell-v1';
+          self.addEventListener('install', (event) => {
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([self.registration.scope]).catch(() => {})));
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))));
+            self.clients.claim();
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => {
+                const fetchPromise = fetch(event.request).then((response) => {
+                  if (response && response.status === 200 && response.type === 'basic') {
+                    const copy = response.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                  }
+                  return response;
+                }).catch(() => cached);
+                return cached || fetchPromise;
+              })
+            );
+          });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      } catch (e) {}
+    }
+
+    window.addEventListener('online', () => { updateOnlineStatusUI(); showToast('Wieder online', 'bg-emerald-400'); scheduleSupabaseAutoSync(); });
+    window.addEventListener('offline', () => { updateOnlineStatusUI(); showToast('Offline-Modus aktiv', 'bg-amber-400'); });
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById('view-training').classList.toggle('hidden', tab !== 'training');
+      document.getElementById('view-active').classList.add('hidden');
+      document.getElementById('view-maxes').classList.toggle('hidden', tab !== 'maxes');
+      document.getElementById('view-1rm').classList.toggle('hidden', tab !== 'rm');
+      document.getElementById('view-history').classList.toggle('hidden', tab !== 'history');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isCurrent = btn.dataset.tab === tab;
+        btn.classList.toggle('text-blue-400', isCurrent);
+        btn.classList.toggle('text-slate-400', !isCurrent);
+      });
+
+      if (tab === 'training') renderTraining();
+      else if (tab === 'maxes') renderMaxes();
+      else if (tab === 'rm') renderOneRepMaxCalculator();
+      else if (tab === 'history') renderHistory();
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.onclick = () => switchTab(btn.dataset.tab);
+    });
+
+    document.getElementById('back-to-training').onclick = () => switchTab('training');
+
+    document.getElementById('clear-drafts-btn').onclick = () => {
+      showConfirm(
+        'Tages-Haken löschen?',
+        'Alle aktuell abgehakten Sätze in der Trainingsansicht werden zurückgesetzt. Dein Verlauf und deine Max-Werte bleiben vollständig erhalten.',
+        () => {
+          state.drafts = {};
+          state.lastActiveDate = getLocalTodayISO();
+          saveState(false);
+          renderTraining();
+          showToast('Tages-Haken wurden gelöscht', 'bg-blue-400');
+        }
+      );
+    };
+
+    // Initiales Rendering
+    const versionBadge = document.getElementById('header-version-badge');
+    if (versionBadge) versionBadge.textContent = `v${APP_VERSION}`;
+    renderTraining();
+    updateTimerUI();
+    updateOnlineStatusUI();
+    registerEmbeddedServiceWorker();
+
+    // Auto-Pull-Check beim Start (falls Auto-Sync aktiv)
+    const initialSbCfg = loadSupabaseConfig();
+    if (initialSbCfg.autoSync !== false && initialSbCfg.url && initialSbCfg.key) {
+      pullFromSupabase(true);
+    }
+  </script>
+</body>
+</html>
