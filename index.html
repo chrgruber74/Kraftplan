@@ -452,6 +452,11 @@
         <div id="rm-zones-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center"></div>
       </div>
     </section>
+
+    <!-- Signatur / Copyright -->
+    <footer class="pt-6 pb-2 text-center">
+      <p class="text-[11px] font-medium text-slate-500">© <span id="footer-year">2026</span> Christian Gruber</p>
+    </footer>
   </main>
 
   <!-- Floating Pausen-Timer Bar -->
@@ -2147,6 +2152,8 @@
     // Initiales Rendering
     const versionBadge = document.getElementById('header-version-badge');
     if (versionBadge) versionBadge.textContent = `v${APP_VERSION}`;
+    const footerYear = document.getElementById('footer-year');
+    if (footerYear) footerYear.textContent = new Date().getFullYear();
     renderTraining();
     updateTimerUI();
     updateOnlineStatusUI();
